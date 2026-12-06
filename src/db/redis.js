@@ -3,72 +3,55 @@ import { config } from "../config/index.js";
 import { logger } from "../config/logger.js";
 
 // ─────────────────────────────────────────────────────────────
-//  CONNECTION  (two clients needed: one for adapter, one for app)
+//  CONNECTION  (two clients: pub + sub for the Socket.IO adapter)
 // ─────────────────────────────────────────────────────────────
 const redisOptions = {
-  maxRetriesPerRequest: 3,
-  retryStrategy: (times) => Math.min(times * 200, 3000),
+  maxRetriesPerRequest: 1,
+  connectTimeout: 5000,
+  retryStrategy: (times) => (times > 5 ? null : Math.min(times * 200, 2000)),
   enableOfflineQueue: false,
   lazyConnect: true,
 };
 
-// Main app Redis client
 export const redis = new Redis(config.redis.url, redisOptions);
-
-// Second client specifically for Socket.io pub/sub adapter
 export const redisSub = new Redis(config.redis.url, redisOptions);
+
+// ioredis emits "error" events; without a listener Node prints an
+// "Unhandled error event" warning. Redis is optional here, so log and move on.
+redis.on("error", (err) => logger.debug({ err: err.message }, "Redis client error"));
+redisSub.on("error", (err) => logger.debug({ err: err.message }, "Redis subscriber error"));
+
+// Never let a dead Redis instance hang startup (Render cold starts)
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 export async function connectRedis() {
   try {
-    await redis.connect();
-    await redisSub.connect();
-    await redis.ping();
+    await withTimeout(
+      Promise.all([redis.connect(), redisSub.connect()]),
+      6000,
+      "Redis connect"
+    );
+    await withTimeout(redis.ping(), 3000, "Redis ping");
     logger.info("Redis connected");
+    return true;
   } catch (err) {
-    logger.warn({ err }, "Redis unavailable — running without Redis (rate limiting will be in-memory only)");
-    // App continues without Redis — graceful degradation
+    logger.warn(
+      { err: err.message },
+      "Redis unavailable — running without the Redis adapter (single instance only)"
+    );
+    redis.disconnect();
+    redisSub.disconnect();
+    return false;
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-//  SOCKET RATE LIMITER
-//  Falls back to in-memory Map if Redis is unavailable
-// ─────────────────────────────────────────────────────────────
-const memRateMap = new Map();
-
-export async function checkSocketRateLimit(socketId) {
-  const key = `rl:socket:${socketId}`;
-  const limit = config.rateLimit.socketEventsPerSec;
-  const windowMs = 1000;
-
-  try {
-    if (redis.status !== "ready") throw new Error("Redis not ready");
-
-    const now = Date.now();
-    const windowKey = `${key}:${Math.floor(now / windowMs)}`;
-    const count = await redis.incr(windowKey);
-    if (count === 1) await redis.pexpire(windowKey, windowMs * 2);
-    return count <= limit;
-  } catch {
-    // In-memory fallback
-    const now = Date.now();
-    const state = memRateMap.get(socketId) || { count: 0, resetAt: now + windowMs };
-    if (now > state.resetAt) { state.count = 0; state.resetAt = now + windowMs; }
-    state.count++;
-    memRateMap.set(socketId, state);
-    // Cleanup stale entries periodically
-    if (memRateMap.size > 1000) {
-      for (const [k, v] of memRateMap) { if (now > v.resetAt) memRateMap.delete(k); }
-    }
-    return state.count <= limit;
-  }
-}
-
-// Cleanup rate limit keys when socket disconnects
-export async function clearSocketRateLimit(socketId) {
-  memRateMap.delete(socketId);
-  try {
-    const keys = await redis.keys(`rl:socket:${socketId}:*`);
-    if (keys.length) await redis.del(...keys);
-  } catch { /* ignore */ }
+export function disconnectRedis() {
+  try { redis.disconnect(); } catch { /* ignore */ }
+  try { redisSub.disconnect(); } catch { /* ignore */ }
 }

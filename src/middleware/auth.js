@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { config } from "../config/index.js";
+import { User } from "../db/mongo.js";
 
 // ─── REST route middleware ─────────────────────────────────────
 export function verifyToken(req, res, next) {
@@ -17,19 +18,27 @@ export function verifyToken(req, res, next) {
 }
 
 // ─── Admin-only middleware ─────────────────────────────────────
-export function requireAdmin(req, res, next) {
-  verifyToken(req, res, () => {
-    if (req.user?.role !== "admin") {
+// Re-check the database so a blocked user or a demoted admin cannot
+// keep using an old token until it expires.
+export async function requireAdmin(req, res, next) {
+  verifyToken(req, res, async () => {
+    try {
+      const user = await User.findById(req.user.userId).select("role isBlocked").lean();
+      if (!user || user.isBlocked || user.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+      req.user.role = user.role;
+      next();
+    } catch {
       return res.status(403).json({ error: "Admin access required" });
     }
-    next();
   });
 }
 
 // ─── Socket.io handshake auth ─────────────────────────────────
 // Used in: io.use(socketAuth)
 // After this, socket.user = { userId, username, role }
-export function socketAuth(socket, next) {
+export async function socketAuth(socket, next) {
   const token = socket.handshake.auth?.token;
 
   // Allow unauthenticated connections in dev (guest mode)
@@ -41,7 +50,15 @@ export function socketAuth(socket, next) {
   if (!token) return next(new Error("Authentication required"));
 
   try {
-    socket.user = jwt.verify(token, config.jwt.secret);
+    const payload = jwt.verify(token, config.jwt.secret);
+
+    // A valid token is not enough: a blocked user must not connect,
+    // and the role comes from the database, not a stale JWT claim.
+    const user = await User.findById(payload.userId).select("isBlocked role").lean();
+    if (!user) return next(new Error("Invalid token"));
+    if (user.isBlocked) return next(new Error("Account suspended"));
+
+    socket.user = { ...payload, role: user.role };
     next();
   } catch {
     next(new Error("Invalid token"));

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Admin — DH Secure Chat</title>
+<title>SayHiBye — Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
 <style>
 :root {
@@ -108,6 +108,21 @@ tr:hover td{background:rgba(255,255,255,.018);}
 .health-chip .hc-dot.warn{background:var(--y);}
 .health-chip .hc-label{color:var(--dim);}
 .health-chip .hc-val{color:var(--txt);}
+
+/* ── ACCOUNT ACTIONS / MODAL ── */
+.hdr-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:20px;z-index:50;}
+.modal-bg.show{display:flex;}
+.modal{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;padding:26px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px;}
+.modal h3{font-family:'Syne',sans-serif;font-size:1.1rem;color:var(--g);}
+.modal label{font-size:.56rem;color:var(--dim);letter-spacing:2px;text-transform:uppercase;}
+.modal input{width:100%;background:var(--bg);border:1px solid var(--bdr);color:var(--txt);padding:10px 12px;font-family:'JetBrains Mono',monospace;font-size:.8rem;border-radius:6px;outline:none;}
+.modal input:focus{border-color:var(--g);}
+.modal-err{font-size:.62rem;color:var(--r);min-height:16px;}
+.modal-actions{display:flex;gap:8px;}
+.modal-actions button{flex:1;padding:10px;border:none;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:.68rem;font-weight:700;cursor:pointer;}
+.modal-actions .save{background:var(--g);color:#000;}
+.modal-actions .cancel{background:transparent;border:1px solid var(--bdr);color:var(--dim);}
 </style>
 </head>
 <body>
@@ -115,24 +130,25 @@ tr:hover td{background:rgba(255,255,255,.018);}
 <!-- ── LOGIN SCREEN ── -->
 <div id="login-screen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;">
   <div style="background:var(--surf);border:1px solid var(--bdr);border-radius:14px;padding:40px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:18px;">
-    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;color:var(--g);">DH<span style="color:var(--b);">SECURE</span><small style="display:block;font-family:'JetBrains Mono',monospace;font-size:.56rem;color:var(--dim);letter-spacing:3px;margin-top:4px;">ADMIN DASHBOARD</small></div>
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;color:var(--g);">SAY<span style="color:var(--b);">HI</span>BYE<small style="display:block;font-family:'JetBrains Mono',monospace;font-size:.56rem;color:var(--dim);letter-spacing:3px;margin-top:4px;">ADMIN DASHBOARD</small></div>
     <div style="display:flex;flex-direction:column;gap:7px;">
       <div style="font-size:.58rem;color:var(--dim);letter-spacing:2px;text-transform:uppercase;">Admin Username</div>
-      <input type="text" id="admin-user" placeholder="admin" style="width:100%;background:var(--bg);border:1px solid var(--bdr);color:var(--txt);padding:11px 14px;font-family:'JetBrains Mono',monospace;font-size:.82rem;border-radius:8px;outline:none;" onkeydown="if(event.key==='Enter')adminLogin()"/>
+      <input type="text" id="admin-user" placeholder="admin" style="width:100%;background:var(--bg);border:1px solid var(--bdr);color:var(--txt);padding:11px 14px;font-family:'JetBrains Mono',monospace;font-size:.82rem;border-radius:8px;outline:none;"/>
     </div>
     <div style="display:flex;flex-direction:column;gap:7px;">
       <div style="font-size:.58rem;color:var(--dim);letter-spacing:2px;text-transform:uppercase;">Password</div>
-      <input type="password" id="admin-pass" placeholder="••••••••" style="width:100%;background:var(--bg);border:1px solid var(--bdr);color:var(--txt);padding:11px 14px;font-family:'JetBrains Mono',monospace;font-size:.82rem;border-radius:8px;outline:none;" onkeydown="if(event.key==='Enter')adminLogin()"/>
+      <input type="password" id="admin-pass" placeholder="••••••••" style="width:100%;background:var(--bg);border:1px solid var(--bdr);color:var(--txt);padding:11px 14px;font-family:'JetBrains Mono',monospace;font-size:.82rem;border-radius:8px;outline:none;"/>
     </div>
-    <button onclick="adminLogin()" style="background:var(--g);color:#000;border:none;padding:12px;font-family:'JetBrains Mono',monospace;font-size:.75rem;font-weight:700;letter-spacing:2px;border-radius:8px;cursor:pointer;">LOGIN →</button>
+    <button id="admin-login-btn" style="background:var(--g);color:#000;border:none;padding:12px;font-family:'JetBrains Mono',monospace;font-size:.75rem;font-weight:700;letter-spacing:2px;border-radius:8px;cursor:pointer;">LOGIN →</button>
     <div id="login-err" style="font-size:.65rem;color:var(--r);min-height:16px;"></div>
   </div>
 </div>
 
 <!-- ── DASHBOARD ── -->
 <div id="dashboard" style="display:none;">
+  <header>
   <div class="logo">
-    DH<span>SECURE</span>
+    SAY<span>HI</span>BYE
     <small>ADMIN METADATA DASHBOARD</small>
   </div>
   <div class="hdr-right">
@@ -143,17 +159,21 @@ tr:hover td{background:rgba(255,255,255,.018);}
     </div>
     <div class="auto-pill">
       <div class="pulse-dot"></div>
-      Auto-refresh every 5s
+      Auto-refresh every 10s
+    </div>
+    <div class="hdr-actions">
+      <button class="refresh-btn" id="change-pass-btn">Change password</button>
+      <button class="refresh-btn" id="logout-btn">Logout</button>
     </div>
   </div>
-</header>
+  </header>
 
 <!-- Health chips -->
 <div class="health-row" id="health-row">
   <div class="health-chip"><div class="hc-dot" id="srv-dot"></div><span class="hc-label">Server</span><span class="hc-val" id="srv-status">—</span></div>
   <div class="health-chip"><div class="hc-dot" id="up-dot"></div><span class="hc-label">Uptime</span><span class="hc-val" id="srv-uptime">—</span></div>
   <div class="health-chip"><span class="hc-label">Max rooms</span><span class="hc-val">100</span></div>
-  <div class="health-chip"><span class="hc-label">Rate limit</span><span class="hc-val">15 ev/s per socket</span></div>
+  <div class="health-chip"><span class="hc-label">Rate limit</span><span class="hc-val">60 ev/s per socket</span></div>
   <div class="health-chip"><span class="hc-label">Last refresh</span><span class="hc-val" id="last-refresh">—</span></div>
 </div>
 
@@ -190,7 +210,7 @@ tr:hover td{background:rgba(255,255,255,.018);}
       <span class="sec-badge blue" id="badge-idle-rooms">0 idle</span>
       <span class="sec-badge yellow" id="badge-pending">0 pending req</span>
     </div>
-    <button class="refresh-btn" onclick="loadStats()">↻ Refresh</button>
+    <button class="refresh-btn" id="refresh-btn">↻ Refresh</button>
   </div>
   <div id="rooms-body"><div class="empty">No rooms yet.</div></div>
 </div>
@@ -206,203 +226,28 @@ tr:hover td{background:rgba(255,255,255,.018);}
   </div>
   <div class="event-log" id="event-log"><div class="empty">No events yet.</div></div>
 </div>
-
-<script>
-function fmtDuration(startIso) {
-  const ms = Date.now() - new Date(startIso).getTime();
-  const s = Math.floor(ms / 1000);
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s/60)}m ${s%60}s`;
-  return `${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m`;
-}
-
-function fmtUptime(sec) {
-  sec = Math.floor(sec);
-  if (sec < 60) return `${sec}s`;
-  if (sec < 3600) return `${Math.floor(sec/60)}m`;
-  return `${Math.floor(sec/3600)}h ${Math.floor((sec%3600)/60)}m`;
-}
-
-function esc(s) {
-  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-}
-
-// ── Admin JWT auth ────────────────────────────────────────────
-let adminToken = localStorage.getItem("dh_admin_token") || "";
-
-async function adminLogin() {
-  const u = document.getElementById("admin-user")?.value.trim();
-  const p = document.getElementById("admin-pass")?.value;
-  if (!u || !p) return;
-  const res = await fetch("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: u, password: p }),
-  });
-  const data = await res.json();
-  if (!res.ok || data.role !== "admin") {
-    document.getElementById("login-err").textContent = data.error || "Not an admin account.";
-    return;
-  }
-  adminToken = data.token;
-  localStorage.setItem("dh_admin_token", adminToken);
-  document.getElementById("login-screen").style.display = "none";
-  document.getElementById("dashboard").style.display = "block";
-  loadHealth(); loadStats();
-}
-
-function authHeaders() {
-  return { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` };
-}
-
-async function loadHealth() {
-  try {
-    const res = await fetch("/health");
-    const data = await res.json();
-    document.getElementById("srv-dot").className = "hc-dot ok";
-    document.getElementById("srv-status").textContent = data.status;
-    document.getElementById("up-dot").className = "hc-dot ok";
-    document.getElementById("srv-uptime").textContent = fmtUptime(data.uptime);
-  } catch {
-    document.getElementById("srv-dot").className = "hc-dot warn";
-    document.getElementById("srv-status").textContent = "unreachable";
-  }
-}
-
-async function loadStats() {
-  document.getElementById("last-refresh").textContent = new Date().toLocaleTimeString();
-  if (!adminToken) return;
-
-  try {
-    const res = await fetch("/api/admin/stats", { headers: authHeaders() });
-
-    if (res.status === 401 || res.status === 403) {
-      localStorage.removeItem("dh_admin_token");
-      location.reload(); return;
-    }
-
-    const ct = res.headers.get("content-type") || "";
-    if (!ct.includes("application/json")) return;
-
-    const data = await res.json();
-
-    // ── Stat cards ──
-    document.getElementById("st-total").textContent = data.totalConnections ?? "—";
-    document.getElementById("st-active").textContent = data.activeSessions ?? "—";
-    document.getElementById("st-active-rooms").textContent = data.activeRooms ?? "—";
-    document.getElementById("st-total-rooms").textContent = data.totalRooms ?? "—";
-
-    // total messages across all rooms
-    const totalMsgs = (data.rooms || []).reduce((s, r) => s + (r.messageCount || 0), 0);
-    document.getElementById("st-msgs").textContent = totalMsgs;
-
-    // ── Badges ──
-    const rooms = data.rooms || [];
-    const activeRooms = rooms.filter(r => r.memberCount > 0);
-    const idleRooms   = rooms.filter(r => r.memberCount === 0);
-    const totalPending = rooms.reduce((s, r) => s + (r.pendingCount || 0), 0);
-
-    document.getElementById("badge-active-rooms").textContent = `${activeRooms.length} active`;
-    document.getElementById("badge-idle-rooms").textContent   = `${idleRooms.length} idle`;
-    document.getElementById("badge-pending").textContent      = `${totalPending} pending req`;
-
-    // ── Rooms table ──
-    if (rooms.length === 0) {
-      document.getElementById("rooms-body").innerHTML = '<div class="empty">No rooms yet.</div>';
-    } else {
-      // Sort: active first, then by lastActivity desc
-      const sorted = [...rooms].sort((a, b) => {
-        if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
-        return new Date(b.lastActivity) - new Date(a.lastActivity);
-      });
-
-      const rows = sorted.map(r => {
-        const isActive = r.memberCount > 0;
-        const capPct = r.maxMembers > 0 ? Math.round((r.memberCount / r.maxMembers) * 100) : 0;
-        const capClass = capPct >= 100 ? "full" : capPct >= 70 ? "warn" : "";
-        const lastAct = new Date(r.lastActivity).toLocaleTimeString();
-        const memberNames = (r.members || []).map(esc).join(", ") || "—";
-
-        return `
-          <tr>
-            <td><span class="room-id">${esc(r.id)}</span></td>
-            <td>
-              <span class="badge ${isActive ? "active" : "idle"}">${isActive ? "ACTIVE" : "IDLE"}</span>
-              &nbsp;
-              <span class="type-pill ${esc(r.type || "group")}">${esc(r.type || "group")}</span>
-            </td>
-            <td><span class="host-name">${esc(r.host || "—")}</span></td>
-            <td>
-              ${r.memberCount}/${r.maxMembers}
-              <div class="cap-bar"><div class="cap-fill ${capClass}" style="width:${capPct}%"></div></div>
-            </td>
-            <td>${r.pendingCount > 0 ? `<span class="badge pending">${r.pendingCount} waiting</span>` : "—"}</td>
-            <td>${r.messageCount || 0}</td>
-            <td>${fmtDuration(r.startTime)}</td>
-            <td style="color:var(--dim);font-size:.6rem;">${lastAct}</td>
-            <td class="members-list" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${memberNames}</td>
-          </tr>`;
-      }).join("");
-
-      document.getElementById("rooms-body").innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>Room ID</th>
-              <th>Status</th>
-              <th>Host</th>
-              <th>Members</th>
-              <th>Pending</th>
-              <th>Messages</th>
-              <th>Duration</th>
-              <th>Last Activity</th>
-              <th>Member Names</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>`;
-    }
-
-    // ── Event log ──
-    const events = data.recentEvents || [];
-    document.getElementById("badge-events").textContent = `${events.length} events`;
-
-    if (events.length === 0) {
-      document.getElementById("event-log").innerHTML = '<div class="empty">No events yet.</div>';
-    } else {
-      const evHtml = events.map(e => {
-        const t = new Date(e.time).toLocaleTimeString();
-        const evClass = (e.event || "").replace(/[^A-Z_]/g, "");
-        return `
-          <div class="ev-row">
-            <span class="ev-time">${t}</span>
-            <span class="ev-event ${evClass}">${esc(e.event)}</span>
-            <span class="ev-room">${esc(e.roomId)}</span>
-            <span class="ev-detail">${esc(e.detail)}</span>
-          </div>`;
-      }).join("");
-      document.getElementById("event-log").innerHTML = evHtml;
-    }
-
-  } catch (err) {
-    console.error("Failed to load admin stats:", err);
-  }
-}
-
-// Auto-login if token saved
-loadHealth();
-if (adminToken) {
-  fetch("/api/admin/stats", { headers: authHeaders() }).then(r => {
-    if (r.ok) {
-      document.getElementById("login-screen").style.display = "none";
-      document.getElementById("dashboard").style.display = "block";
-      loadStats();
-    } else { localStorage.removeItem("dh_admin_token"); adminToken = ""; }
-  }).catch(() => {});
-}
-setInterval(() => { if (adminToken) { loadHealth(); loadStats(); } }, 5000);
-</script>
 </div><!-- end dashboard -->
 
+<!-- Change password modal -->
+<div class="modal-bg" id="pw-modal">
+  <div class="modal">
+    <h3>Change password</h3>
+    <div>
+      <label for="pw-old">Current password</label>
+      <input type="password" id="pw-old" autocomplete="current-password"/>
+    </div>
+    <div>
+      <label for="pw-new">New password (8+ chars)</label>
+      <input type="password" id="pw-new" autocomplete="new-password"/>
+    </div>
+    <div class="modal-err" id="pw-err"></div>
+    <div class="modal-actions">
+      <button class="cancel" id="pw-cancel">Cancel</button>
+      <button class="save" id="pw-save">Update</button>
+    </div>
+  </div>
+</div>
+
+<script src="/admin.js"></script>
 </body>
 </html>
