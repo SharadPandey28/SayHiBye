@@ -33,9 +33,15 @@ jobs:
       - name: Trigger Render deploy
         # Add RENDER_DEPLOY_HOOK to GitHub → Settings → Secrets and variables → Actions
         # Skip cleanly if the secret is not configured (Render auto-deploy still works).
-        if: ${{ secrets.RENDER_DEPLOY_HOOK != '' }}
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
-          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}" \
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK is not set — skipping the hook."
+            echo "Render's GitHub auto-deploy will handle the push if it is enabled."
+            exit 0
+          fi
+          curl -X POST "$RENDER_DEPLOY_HOOK" \
             -H "Content-Type: application/json" \
             --fail \
             && echo "✓ Deploy triggered"
