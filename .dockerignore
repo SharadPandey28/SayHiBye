@@ -5,4 +5,9 @@ node_modules
 *.log
 .git
 .gitignore
+.github
+test
+docs
 README.md
+LICENSE
+vitest.config.js

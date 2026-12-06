@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import { config } from "../config/index.js";
 import { logger } from "../config/logger.js";
 
@@ -9,10 +9,11 @@ import { logger } from "../config/logger.js";
 export async function connectMongo() {
   try {
     await mongoose.connect(config.mongo.uri, {
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 10000,
       maxPoolSize: 10,
     });
     logger.info("MongoDB connected");
+    await backfillUsernames();
     await seedAdmin();
   } catch (err) {
     logger.error({ err }, "MongoDB connection failed");
@@ -29,11 +30,18 @@ const userSchema = new mongoose.Schema({
   username: {
     type: String,
     required: true,
-    unique: true,
     trim: true,
     minlength: 1,
     maxlength: 20,
     match: /^[a-zA-Z0-9\-_]+$/,
+  },
+  // Normalized copy so uniqueness is case-insensitive and enforced
+  // by the database, not by a racy findOne() in application code.
+  usernameLower: {
+    type: String,
+    required: true,
+    unique: true,
+    lowercase: true,
   },
   passwordHash: { type: String, required: true },
   role: { type: String, enum: ["user", "admin"], default: "user" },
@@ -43,7 +51,6 @@ const userSchema = new mongoose.Schema({
   blockReason: { type: String, default: "" },
 }, { versionKey: false });
 
-userSchema.index({ username: 1 }, { unique: true });
 export const User = mongoose.model("User", userSchema);
 
 // ── Room ──────────────────────────────────────────────────────
@@ -60,7 +67,6 @@ const roomSchema = new mongoose.Schema({
   lastActivity: { type: Date, default: Date.now },
 }, { versionKey: false });
 
-roomSchema.index({ roomId: 1 }, { unique: true });
 roomSchema.index({ status: 1, lastActivity: -1 });
 export const Room = mongoose.model("Room", roomSchema);
 
@@ -79,7 +85,6 @@ sessionSchema.index({ roomId: 1, username: 1 });
 export const Session = mongoose.model("Session", sessionSchema);
 
 // ── Audit Log ────────────────────────────────────────────────
-// Replaces the in-memory eventLog array — survives server restarts
 const auditSchema = new mongoose.Schema({
   time: { type: Date, default: Date.now },
   event: { type: String, required: true },
@@ -95,13 +100,44 @@ auditSchema.index({ time: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
 export const AuditLog = mongoose.model("AuditLog", auditSchema);
 
 // ─────────────────────────────────────────────────────────────
-//  SEED ADMIN USER (runs on first startup only)
+//  MIGRATIONS (safe to run on every boot)
 // ─────────────────────────────────────────────────────────────
+async function backfillUsernames() {
+  // Older rows predate usernameLower; populate them before creating
+  // the unique index. If two legacy users differ only by case, the
+  // index creation fails and is logged rather than crashing the app.
+  const missing = await User.find({ usernameLower: { $exists: false } })
+    .select("username")
+    .lean();
+
+  for (const user of missing) {
+    try {
+      await User.updateOne(
+        { _id: user._id },
+        { $set: { usernameLower: user.username.toLowerCase() } }
+      );
+    } catch (err) {
+      logger.warn({ username: user.username, err: err.message }, "Username backfill failed");
+    }
+  }
+
+  try {
+    await User.createIndexes();
+  } catch (err) {
+    logger.warn({ err: err.message }, "Could not create the case-insensitive username index");
+  }
+}
+
 async function seedAdmin() {
   const exists = await User.findOne({ role: "admin" });
   if (exists) return;
 
   const passwordHash = await bcrypt.hash(config.admin.password, 12);
-  await User.create({ username: "admin", passwordHash, role: "admin" });
-  logger.info("Admin user created — change password immediately in production");
+  await User.create({
+    username: "admin",
+    usernameLower: "admin",
+    passwordHash,
+    role: "admin",
+  });
+  logger.info("Admin user created — change the password from the admin dashboard");
 }

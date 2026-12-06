@@ -3,30 +3,37 @@ name: Deploy to Render
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: "20"
+          cache: "npm"
 
       - name: Install dependencies
-        run: npm install --omit=dev
+        run: npm ci
 
-      - name: Verify server entry exists
-        run: test -f src/server.js && echo "✓ server.js found"
+      - name: Run tests
+        run: npm test
 
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
       - name: Trigger Render deploy
-        # Add RENDER_DEPLOY_HOOK to GitHub repo secrets
-        # Get it from: Render dashboard → your service → Settings → Deploy Hook
+        # Add RENDER_DEPLOY_HOOK to GitHub → Settings → Secrets and variables → Actions
+        # Skip cleanly if the secret is not configured (Render auto-deploy still works).
+        if: ${{ secrets.RENDER_DEPLOY_HOOK != '' }}
         run: |
           curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}" \
             -H "Content-Type: application/json" \

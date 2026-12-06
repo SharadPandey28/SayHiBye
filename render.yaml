@@ -1,18 +1,18 @@
 services:
   - type: web
-    name: dh-secure-chat
+    name: sayhibye
     env: node
     region: oregon
     plan: free
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /health
+    autoDeploy: true
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 3001
-      # Set these in Render dashboard → Environment:
+      # Do NOT hardcode PORT — Render injects it and routes to that port.
+      # Set these in Render → Environment (sync: false keeps them out of git):
       - key: MONGO_URI
         sync: false
       - key: REDIS_URL
@@ -21,5 +21,6 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # Optional: comma-separated. Render's URL is auto-detected too.
       - key: ALLOWED_ORIGIN
         sync: false
