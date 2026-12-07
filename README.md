@@ -9,8 +9,8 @@
 [![CI](https://github.com/SharadPandey28/SayHiBye/actions/workflows/ci.yml/badge.svg)](https://github.com/SharadPandey28/SayHiBye/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-00f5a0.svg)](LICENSE)
 
-**Live demo:** https://sayhibye.onrender.com
-*(Free Render instance — the first request can take 30–60s to wake up.)*
+**Live demo:** https://sayhibye-9kui.onrender.com
+*(Render appended a suffix because `sayhibye` was already taken. Free instance — the first request can take 30–60s to wake up.)*
 
 ---
 
